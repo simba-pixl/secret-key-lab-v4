@@ -1,0 +1,12 @@
+[Unit]
+Description=Oracle de chiffrement CBC (Predictable IV) - TP Secret-Key Encryption
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/encryption_oracle/build
+ExecStart=/opt/encryption_oracle/build/server
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

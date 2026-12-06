@@ -1,0 +1,56 @@
+---
+# Oracle de chiffrement (Task 6.3 - Predictable IV).
+# Code officiel du SEED Lab, non modifie (encryption_oracle/, licence
+# CC BY-NC-SA 4.0, Jiamin Shen / Wenliang Du). Le secret de "Bob" reste
+# la valeur fixe "Yes" du lab original : ce scenario n'utilise PAS de
+# mecanisme anti-triche (flags identiques pour toutes les sandboxes).
+
+- name: Mise a jour du cache apt
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Installation des outils de compilation et d'OpenSSL (dev)
+  apt:
+    name:
+      - build-essential
+      - libssl-dev
+    state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Creation du repertoire source de l'oracle
+  file:
+    path: /opt/encryption_oracle
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copie des sources de l'oracle (C++, officielles SEED, non modifiees)
+  copy:
+    src: encryption_oracle/
+    dest: /opt/encryption_oracle/
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Compilation de l'oracle (make)
+  command: make
+  args:
+    chdir: /opt/encryption_oracle
+
+- name: Service systemd pour l'oracle (ecoute sur le port 3000)
+  template:
+    src: oracle.service.j2
+    dest: /etc/systemd/system/encryption-oracle.service
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Activation et demarrage du service oracle
+  systemd:
+    name: encryption-oracle
+    enabled: yes
+    state: restarted
+    daemon_reload: yes

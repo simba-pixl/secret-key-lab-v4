@@ -1,0 +1,54 @@
+name: seed-secret-key-crypto
+
+# Topologie : 2 machines SEED + 1 routeur passerelle.
+#   - workstation (10.9.0.5)  : poste de l'etudiant, tous les exercices.
+#   - oracle       (10.9.0.80) : service autonome pour l'attaque a IV
+#     predictable (Task 6.3), exactement l'adresse utilisee dans
+#     l'enonce original (nc 10.9.0.80 3000).
+# Le routeur est branche sur le MEME lan-switch (il ne separe pas les
+# deux machines) : il sert uniquement de passerelle internet.
+
+hosts:
+  - name: workstation
+    base_box:
+      image: seed
+      mgmt_user: ubuntu
+    flavor: m1.medium
+
+  - name: oracle
+    base_box:
+      image: seed
+      mgmt_user: ubuntu
+    flavor: m1.medium
+
+routers:
+  - name: router
+    base_box:
+      image: debian-12-x86_64
+      mgmt_user: debian
+    flavor: m1.medium
+
+wan:
+  name: internet-connection
+  cidr: 100.100.100.0/24
+
+networks:
+  - name: lan-switch
+    cidr: 10.9.0.0/24
+    accessible_by_user: True
+
+net_mappings:
+  - host: workstation
+    network: lan-switch
+    ip: 10.9.0.5
+
+  - host: oracle
+    network: lan-switch
+    ip: 10.9.0.80
+
+router_mappings:
+  - router: router
+    network: lan-switch
+    ip: 10.9.0.1
+
+groups: []

@@ -1,0 +1,48 @@
+---
+# Provisioning du SEED Lab « Secret-Key Encryption Lab » pour CyberRangeCZ.
+#
+# Deux VM :
+#   - workstation (10.9.0.5)  : poste de l'etudiant, tous les exercices
+#     de chiffrement (frequency analysis, openssl enc, ECB/CBC, padding,
+#     error propagation, attaque a IV reutilise).
+#   - oracle       (10.9.0.80) : service autonome (port 3000) pour
+#     l'attaque a IV predictible (Task 6.3), code officiel SEED Labs
+#     (encryption_oracle/) legerement adapte pour un secret par sandbox.
+#
+# Le compte etudiant seed/dees (identifiants par defaut des VM SEED
+# Labs) est cree avec sudo sur workstation par le role officiel
+# user-access.
+
+- name: Configure the workstation VM
+  hosts: workstation
+  become: true
+  roles:
+    - role: user-access
+      user_access_username: seed
+      user_access_password: dees
+      user_access_sudo: true
+    - workstation
+
+- name: Configure the encryption oracle VM
+  hosts: oracle
+  become: true
+  roles:
+    - oracle
+
+# Journalisation des commandes (modele standard CyberRangeCZ) : l'enseignant
+# retrouve dans la plateforme les commandes tapees par chaque etudiant.
+- name: setup hosts logging roles
+  hosts:
+    - routers
+    - hosts
+  become: true
+  vars:
+    sandbox_name: seed-secret-key-crypto
+    central_syslog_ip: 78.128.251.179
+  roles:
+    - role: sandbox-logging
+      slf_destination_port: '{% if hostvars["man"] is defined -%} 514 {%- else -%} 515 {%- endif %}'
+      slf_destination: '{% if hostvars["man"] is defined -%} {{ hostvars["man"].ansible_host }} {%- else -%} {{ central_syslog_ip }} {%- endif %}'
+      slf_sandbox_id: "{{ global_sandbox_id | default(student_id) | default(0) }}"
+      slf_sandbox_name: '{{ global_sandbox_name | default(sandbox_name) }}'
+      slf_pool_id: '{{ global_pool_id | default(None) }}'

@@ -1,0 +1,104 @@
+---
+# Poste de travail de l'etudiant pour le TP "Secret-Key Encryption Lab".
+# Tous les fichiers sont places dans /home/seed/lab-crypto (le compte
+# seed est cree par le role officiel user-access, execute avant ce role).
+#
+# Ce scenario N'UTILISE PAS de mecanisme anti-triche (pas de variables
+# APG) : tous les flags sont fixes et identiques pour chaque sandbox.
+
+- name: Mise a jour du cache apt
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Installation des outils necessaires (openssl, xxd, netcat, visionneuse d'image)
+  apt:
+    name:
+      - openssl
+      - xxd
+      - netcat-openbsd
+      - python3
+      - eog
+    state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  ignore_errors: yes
+
+- name: Creation de l'arborescence du TP
+  file:
+    path: "/home/seed/lab-crypto/{{ item }}"
+    state: directory
+    owner: seed
+    group: seed
+    mode: "0755"
+  loop:
+    - task1
+    - task3
+    - task5
+    - task6
+
+# --- Task 1 : Frequency Analysis -------------------------------------------
+
+- name: Depot du ciphertext (Task 1)
+  copy:
+    src: ciphertext.txt
+    dest: /home/seed/lab-crypto/task1/ciphertext.txt
+    owner: seed
+    group: seed
+    mode: "0644"
+
+- name: Depot de l'outil d'analyse de frequence freq.py (officiel SEED Labs)
+  copy:
+    src: freq.py
+    dest: /home/seed/lab-crypto/task1/freq.py
+    owner: seed
+    group: seed
+    mode: "0755"
+
+- name: Depot d'une liste de mots anglais (aide a la cryptanalyse)
+  copy:
+    src: words.txt
+    dest: /home/seed/lab-crypto/task1/words.txt
+    owner: seed
+    group: seed
+    mode: "0644"
+
+# --- Task 3 : ECB vs CBC -----------------------------------------------------
+
+- name: Depot de l'image a chiffrer (Task 3, officielle SEED Labs)
+  copy:
+    src: pic_original.bmp
+    dest: /home/seed/lab-crypto/task3/pic_original.bmp
+    owner: seed
+    group: seed
+    mode: "0644"
+
+# --- Task 5 : Error Propagation ----------------------------------------------
+
+- name: Depot d'un fichier de test >= 1000 octets (Task 5)
+  copy:
+    src: plaintext_big.txt
+    dest: /home/seed/lab-crypto/task5/plaintext_big.txt
+    owner: seed
+    group: seed
+    mode: "0644"
+
+# --- Task 6.1/6.2 : IV reutilise + attaque a texte clair connu --------------
+# P1, C1 et C2 sont EXACTEMENT les valeurs de l'enonce officiel SEED Labs
+# (fixes, identiques pour toutes les sandboxes - pas de generation).
+
+- name: Depot du sample_code.py officiel (demonstration XOR)
+  copy:
+    src: sample_code.py
+    dest: /home/seed/lab-crypto/task6/sample_code.py
+    owner: seed
+    group: seed
+    mode: "0755"
+
+- name: Depot de l'enonce Task 6 (valeurs fixes de l'enonce officiel)
+  copy:
+    src: task6_readme.txt
+    dest: /home/seed/lab-crypto/task6/README.txt
+    owner: seed
+    group: seed
+    mode: "0644"

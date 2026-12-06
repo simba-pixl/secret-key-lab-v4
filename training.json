@@ -1,0 +1,410 @@
+{
+  "title": "TP Securite des Systemes - Secret-Key Encryption Lab (SEED Labs)",
+  "description": "TP pratique (adapte du SEED Labs \"Secret-Key Encryption Lab\" de Wenliang Du) : substitution cipher et frequency analysis, chiffrements et modes avec openssl enc, ECB vs CBC, padding PKCS#5, propagation d'erreur, et deux erreurs classiques sur l'IV (reutilisation, predictibilite).",
+  "prerequisites": [
+    "Notions de base en cryptographie symetrique",
+    "Bases de Python 3",
+    "Utilisation d'un terminal Linux"
+  ],
+  "outcomes": [
+    "Casser un substitution cipher par frequency analysis",
+    "Utiliser openssl enc avec differents chiffrements et modes",
+    "Comprendre les differences ECB vs CBC et leurs implications",
+    "Comprendre le padding PKCS#5 et la propagation d'erreur par mode",
+    "Exploiter la reutilisation d'un IV (known-plaintext attack)",
+    "Exploiter un IV predictible (chosen-plaintext attack)"
+  ],
+  "state": "UNRELEASED",
+  "show_stepper_bar": true,
+  "estimated_duration": 86,
+  "variant_sandboxes": false,
+  "levels": [
+    {
+      "title": "Introduction",
+      "level_type": "INFO_LEVEL",
+      "order": 0,
+      "estimated_duration": 3,
+      "minimal_possible_solve_time": null,
+      "content": "# TP Securite des Systemes - Secret-Key Encryption Lab\n\nCe TP est adapte du **SEED Labs \"Secret-Key Encryption Lab\"** (Wenliang Du). Vous allez manipuler le chiffrement symetrique (secret-key encryption) : substitution cipher et frequency analysis, differents chiffrements et modes avec `openssl enc`, modes **ECB** vs **CBC**, padding **PKCS#5**, propagation d'erreur, et deux erreurs classiques d'utilisation de l'**IV** (Initial Vector) : reutilisation et predictibilite.\n\n## Topologie\n\n- `workstation` (`10.9.0.5`) : votre poste, tous les exercices.\n- `oracle` (`10.9.0.80`) : service reseau (port 3000) pour l'attaque a IV predictible (Task 6.3).\n- `router` : passerelle internet uniquement, meme segment reseau que `workstation` et `oracle`.\n\n## Bareme\n\n7 niveaux notes, total **20 points**. Chaque indice utilise applique une penalite (de -0,5 a -2 points selon la difficulte du niveau). **Tous les flags sont fixes** : il n'y a pas de mecanisme anti-triche sur ce TP (pas de variable aleatoire par sandbox)."
+    },
+    {
+      "title": "Acces a l'environnement",
+      "level_type": "ACCESS_LEVEL",
+      "order": 1,
+      "estimated_duration": 2,
+      "minimal_possible_solve_time": null,
+      "content": "Connectez-vous a la machine **workstation** (console *Open GUI* ou SSH) avec le compte :\n\n- utilisateur : `seed`\n- mot de passe : `dees`\n\nTous les fichiers du TP se trouvent dans `~/lab-crypto/` (un sous-dossier par tache : `task1`, `task3`, `task5`, `task6`). Pour les taches 2 et 4, aucun fichier n'est fourni : les commandes necessaires sont donnees directement dans l'enonce de chaque niveau."
+    },
+    {
+      "title": "Frequency Analysis (Task 1)",
+      "level_type": "TRAINING_LEVEL",
+      "order": 2,
+      "estimated_duration": 12,
+      "minimal_possible_solve_time": null,
+      "answer": "arp",
+      "answer_variable_name": null,
+      "content": "Le fichier `~/lab-crypto/task1/ciphertext.txt` contient un texte anglais original chiffre avec un **monoalphabetic substitution cipher** : chaque lettre est systematiquement remplacee par une autre (les espaces sont conserves). Votre travail : retrouver le texte en clair par **frequency analysis**, sans connaitre la cle.\n\nMethode (identique a l'enonce officiel) :\n1. Lancez `./freq.py` dans `~/lab-crypto/task1/` : il affiche les frequences des 1-gram, 2-gram et 3-gram du ciphertext.\n2. Comparez ces frequences a celles de l'anglais standard (la lettre la plus frequente est generalement `e`, le mot d'un seul caractere le plus frequent est `a` ou `i`, etc.).\n3. Remplacez progressivement les lettres trouvees avec `tr`, par exemple :\n```\ntr 'aet' 'XGE' < ciphertext.txt > essai.txt\n```\n   (utilisez des **majuscules** pour le texte clair deja trouve, afin de ne pas confondre avec le ciphertext restant.)\n4. Le fichier `words.txt` (dictionnaire anglais) peut vous aider a valider des mots partiellement decodes.\n\nUne fois le texte entierement decrypte, vous y trouverez une phrase qui cite, a cote de `telnet`, un **second protocole reseau historique sans aucune authentification** (celui du TP precedent !). Le flag est le nom de ce protocole, en minuscules.",
+      "solution": "Le texte original mentionne explicitement `telnet` et `arp` comme exemples de protocoles anciens sans mecanisme de securite. Le flag est `arp`.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Comment demarrer la frequency analysis ?",
+          "content": "La lettre la plus frequente du ciphertext correspond tres probablement au 'e' en anglais (la lettre la plus courante). Remplacez-la en premier avec tr, puis cherchez les mots courts (1 a 3 lettres) qui se repetent souvent : ce sont de bons candidats pour 'a', 'the', 'and'.",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Je suis bloque sur les derniers mots",
+          "content": "Cherchez les mots partiellement decodes dans words.txt (grep -i '^.a.k' words.txt par exemple) pour deviner les lettres manquantes a partir du motif deja connu.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 3,
+      "variant_answers": false,
+      "reference_solution": [
+        {
+          "state_name": "freq_computed",
+          "prereq_state": [],
+          "cmd": "./freq.py",
+          "cmd_type": "bash-command",
+          "cmd_regex": "freq\\.py",
+          "optional": false
+        },
+        {
+          "state_name": "text_recovered",
+          "prereq_state": [
+            "freq_computed"
+          ],
+          "cmd": "tr 'xyz' 'abc' < ciphertext.txt",
+          "cmd_type": "bash-command",
+          "cmd_regex": "tr '.+' '.+' < ciphertext\\.txt",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Encryption using Different Ciphers and Modes (Task 2)",
+      "level_type": "TRAINING_LEVEL",
+      "order": 3,
+      "estimated_duration": 8,
+      "minimal_possible_solve_time": null,
+      "answer": "e39cf76e598199b398fcbef67be0097dad5a6338c36b50a02df54a56d84a8a14",
+      "answer_variable_name": null,
+      "content": "Familiarisez-vous avec la commande `openssl enc` en chiffrant un fichier de test avec **au moins 3 chiffrements differents** (par exemple `-aes-128-cbc`, `-bf-cbc`, `-aes-128-cfb`) :\n```\nopenssl enc -ciphertype -e -in plain.txt -out cipher.bin \\\n    -K <cle en hexa> -iv <iv en hexa>\n```\n\nUne fois a l'aise avec la syntaxe, chiffrez exactement le texte `Network Security!` (sans retour a la ligne, `printf '%s'` ou `echo -n`) en **AES-128-CBC** avec :\n\n- cle (`-K`)  : `00112233445566778899aabbccddeeff`\n- IV (`-iv`)  : `000102030405060708090a0b0c0d0e0f`\n\nLe flag est le ciphertext resultant, affiche en hexadecimal (`xxd -p -c 256 cipher.bin`), en une seule ligne.",
+      "solution": "printf '%s' 'Network Security!' | openssl enc -aes-128-cbc -e -K 00112233445566778899aabbccddeeff -iv 000102030405060708090a0b0c0d0e0f | xxd -p -c 256",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Erreur de longueur sur -K ou -iv",
+          "content": "Pour AES-128, la cle (-K) et l'IV (-iv) doivent faire chacun exactement 32 caracteres hexadecimaux (16 octets). Comptez bien les caracteres fournis.",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Comment eviter le retour a la ligne du texte ?",
+          "content": "Utilisez printf '%s' \"Network Security!\" > plain.txt plutot que echo, qui ajoute un caractere de fin de ligne et changerait le resultat.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 3,
+      "variant_answers": false,
+      "reference_solution": [
+        {
+          "state_name": "ciphers_tried",
+          "prereq_state": [],
+          "cmd": "openssl enc -aes-128-cbc -e -in plain.txt -out cipher.bin -K ... -iv ...",
+          "cmd_type": "bash-command",
+          "cmd_regex": "openssl enc .*-e",
+          "optional": false
+        },
+        {
+          "state_name": "flag_computed",
+          "prereq_state": [
+            "ciphers_tried"
+          ],
+          "cmd": "xxd -p -c 256 cipher.bin",
+          "cmd_type": "bash-command",
+          "cmd_regex": "xxd -p",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Encryption Mode - ECB vs. CBC (Task 3)",
+      "level_type": "TRAINING_LEVEL",
+      "order": 4,
+      "estimated_duration": 10,
+      "minimal_possible_solve_time": null,
+      "answer": "ECB",
+      "answer_variable_name": null,
+      "content": "Le fichier `~/lab-crypto/task3/pic_original.bmp` est une image simple. Chiffrez-la avec **ECB (Electronic Code Book)** puis avec **CBC (Cipher Block Chaining)** :\n```\nopenssl enc -aes-128-ecb -e -in pic_original.bmp -out pic_ecb.bmp -K ...\nopenssl enc -aes-128-cbc -e -in pic_original.bmp -out pic_cbc.bmp -K ... -iv ...\n```\n\nPour que le fichier reste une image `.bmp` valide, remplacez les 54 premiers octets (l'en-tete) du fichier chiffre par ceux de l'original :\n```\nhead -c 54 pic_original.bmp > header\ntail -c +55 pic_ecb.bmp > body\ncat header body > pic_ecb_view.bmp\n```\n(repetez pour la version CBC). Ouvrez ensuite les deux images avec `eog` (visionneuse installee sur la machine).\n\nLe flag est le **nom du mode** (en majuscules) dont l'image chiffree laisse encore deviner le contenu de l'image d'origine.",
+      "solution": "En ECB, chaque bloc de 16 octets identiques produit le MEME bloc chiffre : les zones uniformes de l'image (fonds, formes) restent visibles. En CBC, le chainage avec l'IV fait que deux blocs identiques en clair donnent des blocs chiffres differents : l'image ressemble a du bruit aleatoire. Flag : ECB.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "L'image ne s'ouvre pas",
+          "content": "Verifiez que vous avez bien recolle l'en-tete de 54 octets de l'image originale (head -c 54) avant le corps du fichier chiffre.",
+          "hint_penalty": 0.5,
+          "order": 0
+        },
+        {
+          "title": "Les deux images se ressemblent",
+          "content": "Regardez bien laquelle des deux conserve des zones ou motifs reconnaissables de l'image d'origine : c'est le mode qui NE melange PAS les blocs entre eux.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 2,
+      "variant_answers": false,
+      "reference_solution": [
+        {
+          "state_name": "image_encrypted",
+          "prereq_state": [],
+          "cmd": "openssl enc -aes-128-ecb -e -in pic_original.bmp -out pic_ecb.bmp -K ...",
+          "cmd_type": "bash-command",
+          "cmd_regex": "openssl enc -aes-128-ecb",
+          "optional": false
+        },
+        {
+          "state_name": "header_fixed",
+          "prereq_state": [
+            "image_encrypted"
+          ],
+          "cmd": "cat header body > pic_ecb_view.bmp",
+          "cmd_type": "bash-command",
+          "cmd_regex": "cat header body",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Padding PKCS#5 (Task 4)",
+      "level_type": "TRAINING_LEVEL",
+      "order": 5,
+      "estimated_duration": 8,
+      "minimal_possible_solve_time": null,
+      "answer": "0b",
+      "answer_variable_name": null,
+      "content": "Creez un fichier de 5 octets exactement :\n```\necho -n \"12345\" > f1.txt\n```\nChiffrez-le en AES-128-CBC :\n```\nopenssl enc -aes-128-cbc -e -in f1.txt -out f1.bin -K ... -iv ...\n```\n\nDechiffrez-le ensuite avec l'option `-nopad`, qui desactive la suppression automatique du padding :\n```\nopenssl enc -aes-128-cbc -d -nopad -in f1.bin -out f1_nopad.txt -K ... -iv ...\nxxd f1_nopad.txt\n```\n\nLe padding **PKCS#5** complete toujours le dernier bloc jusqu'a la taille du bloc (16 octets pour AES), en repetant N fois l'octet dont la valeur (en hexadecimal) vaut exactement N (le nombre d'octets de padding ajoutes).\n\nLe flag est la valeur hexadecimale (2 caracteres, minuscules) de l'octet de padding que vous observez a la fin de `f1_nopad.txt` pour ce fichier de 5 octets.",
+      "solution": "5 octets de donnees completes a 16 octets (taille de bloc AES) : 16 - 5 = 11 octets de padding sont ajoutes, chacun valant 11 en decimal, soit 0x0b en hexadecimal. Flag : 0b.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Combien d'octets de padding attendre ?",
+          "content": "La taille de bloc d'AES est de 16 octets. Avec un fichier de 5 octets, combien d'octets manque-t-il pour atteindre 16 ?",
+          "hint_penalty": 0.5,
+          "order": 0
+        },
+        {
+          "title": "Quelle est la regle PKCS#5 ?",
+          "content": "PKCS#5 repete N fois l'octet de valeur N, ou N est le nombre d'octets de padding ajoutes. Convertissez ce nombre en hexadecimal sur 2 caracteres.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 2,
+      "variant_answers": false,
+      "reference_solution": [
+        {
+          "state_name": "file_encrypted",
+          "prereq_state": [],
+          "cmd": "openssl enc -aes-128-cbc -e -in f1.txt -out f1.bin -K ... -iv ...",
+          "cmd_type": "bash-command",
+          "cmd_regex": "openssl enc -aes-128-cbc -e",
+          "optional": false
+        },
+        {
+          "state_name": "padding_observed",
+          "prereq_state": [
+            "file_encrypted"
+          ],
+          "cmd": "openssl enc -aes-128-cbc -d -nopad -in f1.bin -out f1_nopad.txt -K ... -iv ...",
+          "cmd_type": "bash-command",
+          "cmd_regex": "-nopad",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Error Propagation - Corrupted Cipher Text (Task 5)",
+      "level_type": "TRAINING_LEVEL",
+      "order": 6,
+      "estimated_duration": 10,
+      "minimal_possible_solve_time": null,
+      "answer": "OFB",
+      "answer_variable_name": null,
+      "content": "Chiffrez `~/lab-crypto/task5/plaintext_big.txt` (>= 1000 octets) avec AES-128, successivement en **ECB**, **CBC**, **CFB** et **OFB**. Pour chaque version, corrompez **un seul bit du 55eme octet** du fichier chiffre (par exemple avec un petit script Python qui inverse un bit a l'offset 54), puis dechiffrez le fichier corrompu avec la bonne cle/IV.\n\nComparez, pour chaque mode, la quantite de texte original recuperable apres dechiffrement du fichier corrompu.\n\nLe flag est le nom (en majuscules) du **seul mode parmi les quatre** ou l'erreur reste confinee a l'exact bit corrompu, sans endommager tout un bloc ni affecter le bloc suivant.",
+      "solution": "En ECB, le bloc contenant l'octet corrompu est entierement detruit au dechiffrement (effet d'avalanche du chiffrement par bloc), le reste est intact. En CBC, ce meme bloc est detruit ET un seul bit du bloc suivant est modifie (chainage par XOR). En CFB, un seul bit du bloc courant est modifie MAIS tout le bloc suivant est detruit (le ciphertext corrompu sert de retroaction). En OFB, le keystream est genere independamment du ciphertext : SEUL le bit exact corrompu est affecte au dechiffrement, rien d'autre ne se propage. Flag : OFB.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Comment corrompre un seul bit proprement ?",
+          "content": "Un petit script Python est plus fiable qu'un editeur hexadecimal : data = bytearray(open('f.bin','rb').read()); data[54] ^= 0x01; open('f_corrupt.bin','wb').write(data).",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Quel mode ne chaine pas le ciphertext dans le calcul du keystream ?",
+          "content": "Dans OFB, le keystream est obtenu en chiffrant repetitivement l'IV (sortie precedente du chiffrement), jamais le ciphertext lui-meme : une corruption du ciphertext n'a donc aucun effet sur les blocs suivants.",
+          "hint_penalty": 2,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 2,
+      "variant_answers": false,
+      "reference_solution": [
+        {
+          "state_name": "modes_encrypted",
+          "prereq_state": [],
+          "cmd": "openssl enc -aes-128-ofb -e -in plaintext_big.txt -out big_ofb.bin -K ... -iv ...",
+          "cmd_type": "bash-command",
+          "cmd_regex": "openssl enc -aes-128-(ecb|cbc|cfb|ofb) -e",
+          "optional": false
+        },
+        {
+          "state_name": "bit_corrupted",
+          "prereq_state": [
+            "modes_encrypted"
+          ],
+          "cmd": "python3 -c \"...data[54]^=1...\"",
+          "cmd_type": "bash-command",
+          "cmd_regex": "python3 -c",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "IV Reutilise - Attaque a Texte Clair Connu (Task 6.1/6.2)",
+      "level_type": "TRAINING_LEVEL",
+      "order": 7,
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": null,
+      "answer": "Order: Launch a missile!",
+      "answer_variable_name": null,
+      "content": "**Task 6.1 (observation).** Chiffrez le meme texte en AES-128-CBC (1) avec deux IV differents, puis (2) avec deux fois le MEME IV. Observez la difference entre les deux ciphertextes obtenus, et comprenez pourquoi un IV ne doit jamais etre reutilise avec la meme cle.\n\n**Task 6.2 (exploitation).** Lisez `~/lab-crypto/task6/README.txt` ainsi que `sample_code.py` (fonction `xor()`, fournie par le lab officiel). Bob a chiffre deux messages en AES-128-OFB avec la **meme cle et le meme IV** :\n\n- Plaintext P1 (connu)  : `This is a known message!`\n- Ciphertext C1 (hex)   : `a469b1c502c1cab966965e50425438e1bb1b5f9037a4c159`\n- Ciphertext C2 (hex)   : `bf73bcd3509299d566c35b5d450337e1bb175f903fafc159`\n\nLe message P2 (inconnu) a ete chiffre avec exactement la meme cle et le meme IV que P1. Puisqu'en mode OFB le keystream ne depend que de la cle et de l'IV (jamais du texte clair), C1 et C2 partagent le meme keystream. Retrouvez P2 par XOR :\n\n```\nP2 = C1 XOR C2 XOR P1\n```\n\nLe flag est le texte P2 ainsi recupere, exactement tel qu'il apparait (ponctuation et majuscules comprises).",
+      "solution": "P2 = C1 XOR C2 XOR P1, octet par octet, donne : 'Order: Launch a missile!'. Question complementaire : avec CFB au lieu d'OFB, seul le PREMIER bloc (16 premiers octets) de P2 serait recuperable de la meme maniere, car a partir du 2e bloc le keystream CFB depend du ciphertext propre a chaque message (qui differe entre C1 et C2).",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Comment faire le XOR en pratique ?",
+          "content": "sample_code.py fournit une fonction xor(first, second) qui prend deux bytearray. Convertissez P1 en bytes, C1 et C2 en bytearray.fromhex(...), puis combinez : xor(xor(C1, C2), P1).",
+          "hint_penalty": 1.5,
+          "order": 0
+        },
+        {
+          "title": "Pourquoi cette attaque fonctionne-t-elle ?",
+          "content": "En OFB, C = P XOR keystream. Si C1 et C2 partagent le meme keystream (meme cle+IV), alors C1 XOR C2 = P1 XOR P2, donc P2 = C1 XOR C2 XOR P1.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 4,
+      "variant_answers": false,
+      "reference_solution": [
+        {
+          "state_name": "iv_reuse_observed",
+          "prereq_state": [],
+          "cmd": "openssl enc -aes-128-cbc -e -in msg.txt -out c_same_iv.bin -K ... -iv ...",
+          "cmd_type": "bash-command",
+          "cmd_regex": "openssl enc -aes-128-cbc -e",
+          "optional": false
+        },
+        {
+          "state_name": "p2_recovered",
+          "prereq_state": [
+            "iv_reuse_observed"
+          ],
+          "cmd": "python3 -c \"from sample_code import xor; ...\"",
+          "cmd_type": "bash-command",
+          "cmd_regex": "python3",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "IV Predictible - Oracle de Chiffrement (Task 6.3)",
+      "level_type": "TRAINING_LEVEL",
+      "order": 8,
+      "estimated_duration": 18,
+      "minimal_possible_solve_time": null,
+      "answer": "Yes",
+      "answer_variable_name": null,
+      "content": "Bob vient d'envoyer un message chiffre dont le contenu est soit `Yes` soit `No`. Vous (Eve) voyez le ciphertext et l'IV utilise, mais AES est trop solide pour etre casse directement. Cependant, Bob utilise des **IV predictibles** (un IV different a chaque message, mais que vous pouvez deviner a l'avance).\n\nConnectez-vous a l'oracle (machine `oracle`, port 3000) :\n```\nnc 10.9.0.80 3000\n```\nL'oracle affiche le ciphertext du secret de Bob, l'IV utilise, puis vous propose le PROCHAIN IV (qu'il va utiliser pour le prochain message) et vous demande un texte clair (en hexa) a chiffrer avec cet IV-la.\n\n**Principe de l'attaque (chosen-plaintext attack)** : en mode CBC, le premier bloc chiffre est `C = E(P XOR IV)`. Pour tester une hypothese `g` sur le secret de Bob, calculez et envoyez :\n```\nP' = g XOR IV1 XOR IV_suivant\n```\nou `IV1` est l'IV original (celui du secret de Bob) et `IV_suivant` celui annonce par l'oracle pour votre prochaine requete. Si le ciphertext retourne par l'oracle est **identique** au ciphertext original de Bob, alors `g` est le bon secret (puisque `E(P' XOR IV_suivant) = E(g XOR IV1)`, qui vaut `E(secret XOR IV1)` seulement si `g = secret`).\n\nTestez successivement `g = \"Yes\"` et `g = \"No\"` (convertis en hexadecimal). Le flag est le mot exact (`Yes` ou `No`, avec la majuscule) que vous avez identifie comme etant le secret de Bob.",
+      "solution": "En envoyant P' = 'Yes' XOR IV1 XOR IV_suivant (en hexa) a l'oracle, le ciphertext retourne correspond exactement au ciphertext original de Bob : le secret est donc 'Yes'.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Comment calculer P' en pratique ?",
+          "content": "Utilisez la fonction xor() de sample_code.py (disponible sur workstation, copiez-la via scp ou recrivez-la) : convertissez 'Yes' en bytes, IV1 et IV_suivant en bytearray.fromhex(...), puis P' = xor(xor(bytes('Yes','utf-8'), bytes.fromhex(IV1)), bytes.fromhex(IV_suivant)).",
+          "hint_penalty": 1.5,
+          "order": 0
+        },
+        {
+          "title": "Je ne sais pas quoi comparer",
+          "content": "Comparez le champ 'Your ciphertext' retourne par l'oracle apres votre requete au champ 'Bob's ciphertex' affiche tout au debut de la connexion : s'ils sont identiques, votre hypothese g est correcte.",
+          "hint_penalty": 2,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 4,
+      "variant_answers": false,
+      "reference_solution": [
+        {
+          "state_name": "oracle_connected",
+          "prereq_state": [],
+          "cmd": "nc 10.9.0.80 3000",
+          "cmd_type": "bash-command",
+          "cmd_regex": "nc 10\\.9\\.0\\.80 3000",
+          "optional": false
+        },
+        {
+          "state_name": "secret_recovered",
+          "prereq_state": [
+            "oracle_connected"
+          ],
+          "cmd": "python3 attack.py",
+          "cmd_type": "bash-command",
+          "cmd_regex": "python3",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    }
+  ]
+}

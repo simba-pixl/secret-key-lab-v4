@@ -1,0 +1,43 @@
+ATTRIBUTION
+===========
+
+  SEED Labs - Secret-Key Encryption Lab
+  Copyright (c) 2018 Wenliang Du.
+  Ce travail est distribue sous licence Creative Commons
+  Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0).
+  Cette notice de copyright doit rester intacte, ou etre reproduite de
+  facon raisonnable pour le support de republication.
+
+  Code de l'oracle de chiffrement (Task 6.3) : developpe par Jiamin
+  Shen pour le SEED Lab (encryption_oracle/ : server.cpp, known_iv.cpp,
+  evp-encrypt.hpp, utils.hpp, Makefile), repris ICI SANS MODIFICATION,
+  meme licence CC BY-NC-SA 4.0.
+
+  freq.py, sample_code.py, words.txt, pic_original.bmp : fichiers
+  officiels du SEED Lab (Labsetup/Files/), repris sans modification,
+  meme licence.
+
+  Financement d'origine : National Science Foundation (NSF, 2002-2020)
+  et Syracuse University (depuis 2001).
+
+Le provisioning utilise les roles Ansible officiels de la plateforme
+CyberRangeCZ (voir provisioning/requirements.yml) :
+
+  ansible-role-user-access (compte etudiant seed/dees avec sudo)
+  ansible-role-sandbox-logging (journalisation des commandes)
+  https://github.com/cyberrangecz
+
+Le texte de la Task 1 (ciphertext.txt) est un paragraphe ORIGINAL,
+ecrit specifiquement pour ce TP (et non l'article du lab officiel, qui
+semble etre extrait d'un article de presse), afin d'eviter toute
+question de droit d'auteur. Il est chiffre avec la cle d'exemple
+donnee dans l'enonce officiel du SEED Lab.
+
+Le contenu pedagogique de ce depot (game_design.md, training.json) est
+sous licence Creative Commons Attribution 4.0 (CC BY 4.0). Le code
+(topology.yml, playbook.yml, roles Ansible ecrits pour ce depot) est
+sous licence MIT.
+
+La structure du depot (topology.yml / provisioning / training.json)
+s'inspire des scenarios library-arp-poisoning et library-dns-rebinding
+(MUNI, CC BY 4.0).
